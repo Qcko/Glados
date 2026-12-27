@@ -322,7 +322,7 @@ class RouterConfig(BaseModel):
     # "anthropic": the dormant cloud escape hatch (needs cloud_enabled + an API
     # key). Endpoint hardcoded to api.anthropic.com; see ARCH section 12.
     provider: Literal["anthropic", "local"] = "local"
-    cloud_model: str = "claude-haiku-4-5-20251001"
+    cloud_model: str = "claude-haiku-5-5"
     # provider="local" only: the Ollama tag for the specialist. Empty reuses the
     # same model as the primary brain (alias -- identical behaviour, useful purely
     # to see routing/escalation fire). Point it at a larger local model (e.g. a

@@ -40,15 +40,13 @@ class AnthropicLLM:
         self,
         *,
         api_key: str,
-        model: str = "claude-haiku-4-5-20251001",
-        temperature: float = 0.2,
+        model: str = "claude-haiku-5-5",
         max_tokens: int = 2048,
         timeout: float = 60.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._api_key = api_key
         self._model = model
-        self._temperature = temperature
         self._max_tokens = max_tokens
         self._timeout = timeout
         self._transport = transport
@@ -82,7 +80,10 @@ class AnthropicLLM:
         payload: dict = {
             "model": self._model,
             "max_tokens": self._max_tokens,
-            "temperature": self._temperature,
+            # Haiku 5.5 thinks by default and wants its thinking blocks sent back
+            # with tool results; `LLMMessage` cannot carry them. Sampling
+            # parameters are left out because it rejects them.
+            "thinking": {"type": "disabled"},
             "messages": api_messages,
             "stream": True,
         }
@@ -131,6 +132,15 @@ class AnthropicLLM:
                 raise RuntimeError(
                     f"anthropic stream error during chat ({self._model}): "
                     f"{err.get('type', 'unknown')}: {err.get('message', chunk)}"
+                )
+            # A safety refusal is a normal 200 with little or no text, so it
+            # needs the same loud exit as a stream error.
+            delta = chunk.get("delta") or {}
+            if delta.get("stop_reason") == "refusal":
+                details = delta.get("stop_details") or {}
+                raise RuntimeError(
+                    f"anthropic refused the request ({self._model}): "
+                    f"{details.get('category') or 'no category given'}"
                 )
             for event in self._events_from_chunk(chunk, name_map, tool_blocks):
                 yield event

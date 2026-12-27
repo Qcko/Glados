@@ -202,10 +202,12 @@ rooms = ["desk", "desk2", "livingroom", "kitchen"]
 #                 model, nothing leaves the box (no cloud_enabled / key needed).
 #   "anthropic" -- the dormant cloud escape hatch (needs cloud_enabled = true +
 #                 an API key). Endpoint hardcoded to api.anthropic.com (ARCH section 12).
+# cloud_model: the request turns thinking off, which Opus 5.5+ and Sonnet 5.5+
+# reject; use a Haiku here, or change the adapter first.
 enabled = true
 cloud_enabled = false
 provider = "local"
-cloud_model = "claude-haiku-4-5-20251001"
+cloud_model = "claude-haiku-5-5"
 # provider="local" only: Ollama tag for the specialist. Empty = reuse the
 # primary brain's model (alias). Point at a bigger Ministral (e.g.
 # ministral3:14b-instruct) for a real primary-vs-specialist split, card permitting.

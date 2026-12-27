@@ -69,6 +69,10 @@ async def test_streaming_parses_text_and_tool_call() -> None:
         body = json.loads(request.content)
         assert body["stream"] is True
         assert body["tools"][0]["name"] == "time__now"
+        assert body["model"] == "claude-haiku-5-5"
+        # Haiku 5.5 answers 400 to sampling parameters.
+        assert not {"temperature", "top_p", "top_k"} & body.keys()
+        assert body["thinking"] == {"type": "disabled"}
         return httpx.Response(200, content=stream)
 
     llm = AnthropicLLM(api_key="k", transport=httpx.MockTransport(handler))
@@ -98,6 +102,30 @@ async def test_midstream_error_event_raises() -> None:
         transport=httpx.MockTransport(lambda r: httpx.Response(200, content=stream)),
     )
     with pytest.raises(RuntimeError, match="overloaded"):
+        async for _ in llm.chat([LLMMessage(role="user", content="x")], []):
+            pass
+    await llm.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [({"type": "refusal", "category": "bio"}, "bio"), (None, "no category given")],
+)
+async def test_refusal_raises(details: dict | None, expected: str) -> None:
+    stream = _sse(
+        {"type": "message_start"},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": "refusal", "stop_details": details},
+        },
+        {"type": "message_stop"},
+    )
+    llm = AnthropicLLM(
+        api_key="k",
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, content=stream)),
+    )
+    with pytest.raises(RuntimeError, match=f"refused.*{expected}"):
         async for _ in llm.chat([LLMMessage(role="user", content="x")], []):
             pass
     await llm.aclose()
